@@ -31,11 +31,17 @@ local function png_dimensions(data)
   return be32(data, 17), be32(data, 21)
 end
 
+local INSTALL_HINT = "install libvips: brew install vips | sudo apt install libvips-tools | sudo pacman -S libvips | winget install libvips.libvips"
+
 local function error_text(binary, result)
   local detail = (result.stderr or ""):gsub("%s+$", "")
   if result.timed_out then
-    detail = "conversion timed out"
-  elseif detail == "" then
+    return "conversion timed out"
+  end
+  if result.exit_code == -1 or detail:find("executable file not found", 1, true) then
+    return binary .. " is not available (" .. detail .. "). " .. INSTALL_HINT
+  end
+  if detail == "" then
     detail = binary .. " exited with code " .. tostring(result.exit_code)
   end
   return detail

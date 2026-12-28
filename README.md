@@ -8,8 +8,10 @@ Conversion is done by [`vipsthumbnail`](https://www.libvips.org/) (libvips): fas
 
 ## Requirements
 
+The plugin manifest only declares ttt permissions (ttt has no dependency field), so dependencies are listed here, in the plugin description shown in the **Plugins** panel, and in the error shown in a tab when a tool is missing.
+
 - [ttt](https://github.com/eugenioenko/ttt) 1.8.0 or newer (plugin file handlers and image widgets)
-- `vipsthumbnail` from libvips on `PATH`
+- [libvips](https://www.libvips.org/) providing **both** `vipsthumbnail` and `vips` on `PATH`
 
 | Platform | Install |
 |----------|---------|
@@ -18,6 +20,8 @@ Conversion is done by [`vipsthumbnail`](https://www.libvips.org/) (libvips): fas
 | Arch | `sudo pacman -S libvips` |
 | Fedora | `sudo dnf install libvips-tools` |
 | Windows | `winget install libvips.libvips` or `scoop install libvips` |
+
+Check the installation with `vipsthumbnail --version && vips --version`.
 
 ## Install
 
@@ -70,6 +74,22 @@ The plugin reads no files with `fs.*`, makes no network requests, and stores not
 - The decoded base PNG is held in memory for as long as the tab stays open.
 - Images need a terminal with Kitty graphics support; elsewhere only the file name is shown.
 
+## Demo
+
+Screenshots of the plugin inside ttt (ttt UI only, Ghostty terminal):
+
+![image-viewer](demo/view.png)
+
+![rotate, mirror and zoom controls](demo/controls.png)
+
+## Test images
+
+`test-images/` contains the Lenna test image encoded in every format the plugin handles: WebP, HEIC, HEIF, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2 and JXL. See [`test-images/README.md`](test-images/README.md) for the file list and source.
+
+```sh
+ttt test-images/lenna.webp
+```
+
 ## License
 
-MIT
+MIT (the Lenna test image in `test-images/` is a third-party codec test fixture; see `test-images/README.md`).
