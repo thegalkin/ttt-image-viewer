@@ -18,7 +18,7 @@ local MAX_ZOOM = 8
 -- The same Nerd Font image glyph ttt uses for image files (U+E60D).
 local IMAGE_GLYPH = "\238\152\141"
 
-local TERMINAL_HINT = "image preview needs a Kitty-graphics terminal (Ghostty, Kitty, WezTerm, Konsole)"
+local PREVIEW_HINT = "text preview requires ImageMagick (magick): brew install imagemagick | apt install imagemagick | pacman -S imagemagick | winget install ImageMagick.ImageMagick"
 
 local function basename(path)
   return path:match("([^/\\]+)$") or path
@@ -75,13 +75,6 @@ local function graphics_available()
   return g.protocol == "kitty" and g.cell_w > 0 and g.cell_h > 0
 end
 
-local function image_alt(st)
-  if not graphics_available() then
-    return basename(st.path) .. " - " .. TERMINAL_HINT
-  end
-  return basename(st.path)
-end
-
 local function redraw_panel(st)
   if st.tab.panel then
     st.tab.panel:redraw()
@@ -92,6 +85,233 @@ local function cancel_pending(st)
   if st.handle then
     local handle = st.handle
     st.handle = nil
+    handle:cancel()
+  end
+end
+
+local function cancel_preview(st)
+  if st.preview_handle then
+    local handle = st.preview_handle
+    st.preview_handle = nil
+    handle:cancel()
+  end
+end
+
+local function parse_pgm(data)
+  if type(data) ~= "string" or data:sub(1, 2) ~= "P5" then
+    return nil
+  end
+  local i = 3
+  local function token()
+    while true do
+      while i <= #data and data:sub(i, i):match("%s") do
+        i = i + 1
+      end
+      if data:sub(i, i) == "#" then
+        while i <= #data and data:sub(i, i) ~= "\n" do
+          i = i + 1
+        end
+      else
+        break
+      end
+    end
+    local start = i
+    while i <= #data and not data:sub(i, i):match("%s") do
+      i = i + 1
+    end
+    return data:sub(start, i - 1)
+  end
+
+  local w = tonumber(token())
+  local h = tonumber(token())
+  local maxv = tonumber(token())
+  if i <= #data and data:sub(i, i):match("%s") then
+    i = i + 1
+  end
+  if not w or not h or w < 1 or h < 1 or maxv ~= 255 or #data - i + 1 < w * h then
+    return nil
+  end
+  return data:sub(i, i + w * h - 1), w, h
+end
+
+local function dither_braille(pixels, sw, sh, cols, rows, max_dw, max_dh)
+  local buf = {}
+  for k = 1, sw * sh do
+    buf[k] = pixels:byte(k)
+  end
+  local bits = {}
+  local x0 = math.floor((max_dw - sw) / 2)
+  local y0 = math.floor((max_dh - sh) / 2)
+  for y = 0, sh - 1 do
+    for x = 0, sw - 1 do
+      local idx = y * sw + x + 1
+      local old = buf[idx]
+      local on = old >= 128 and 1 or 0
+      local err = old - (on == 1 and 255 or 0)
+      buf[idx] = on == 1 and 255 or 0
+      bits[(y0 + y) * max_dw + (x0 + x)] = on
+      if x + 1 < sw then
+        buf[idx + 1] = buf[idx + 1] + err * 7 / 16
+      end
+      if y + 1 < sh then
+        if x > 0 then
+          buf[idx + sw - 1] = buf[idx + sw - 1] + err * 3 / 16
+        end
+        buf[idx + sw] = buf[idx + sw] + err * 5 / 16
+        if x + 1 < sw then
+          buf[idx + sw + 1] = buf[idx + sw + 1] + err * 1 / 16
+        end
+      end
+    end
+  end
+
+  local lines = {}
+  for cy = 0, rows - 1 do
+    local chars = {}
+    local dy = cy * 4
+    for cx = 0, cols - 1 do
+      local b = 0
+      local dx = cx * 2
+      local function dot(ox, oy, bit)
+        if bits[(dy + oy) * max_dw + (dx + ox)] == 1 then
+          b = b + bit
+        end
+      end
+      dot(0, 0, 0x01)
+      dot(0, 1, 0x02)
+      dot(0, 2, 0x04)
+      dot(0, 3, 0x40)
+      dot(1, 0, 0x08)
+      dot(1, 1, 0x10)
+      dot(1, 2, 0x20)
+      dot(1, 3, 0x80)
+      if b == 0 then
+        chars[#chars + 1] = " "
+      else
+        local cp = 0x2800 + b
+        chars[#chars + 1] = string.char(
+          0xE0 + math.floor(cp / 4096),
+          0x80 + (math.floor(cp / 64) % 64),
+          0x80 + (cp % 64)
+        )
+      end
+    end
+    lines[#lines + 1] = table.concat(chars)
+  end
+  return lines
+end
+
+local function preview_grid(st, cols, rows)
+  local avail_cols = cols
+  local avail_rows = rows - 1
+  if avail_cols < 1 or avail_rows < 1 then
+    return nil
+  end
+  local max_dw = avail_cols * 2
+  local max_dh = avail_rows * 4
+  local w, h = st.width, st.height
+  if st.rot % 2 == 1 then
+    w, h = h, w
+  end
+  local ratio = 1
+  local g = ttt.graphics()
+  if g.cell_w and g.cell_w > 0 and g.cell_h and g.cell_h > 0 then
+    ratio = (2 * g.cell_w) / g.cell_h
+    if ratio <= 0 then
+      ratio = 1
+    end
+  end
+  local aspect = (w / h) / ratio
+  local sw = max_dw
+  local sh = math.floor(max_dw / aspect + 0.5)
+  if sh > max_dh then
+    sh = max_dh
+    sw = math.floor(max_dh * aspect + 0.5)
+  end
+  sw = math.max(2, math.min(max_dw, sw))
+  sh = math.max(4, math.min(max_dh, sh))
+  sw = sw - (sw % 2)
+  sh = sh - (sh % 4)
+  if sw < 2 then
+    sw = 2
+  end
+  if sh < 4 then
+    sh = 4
+  end
+  return sw, sh, max_dw, max_dh, avail_cols, avail_rows
+end
+
+local function ensure_preview(st, cols, rows)
+  if not st.base then
+    return
+  end
+  local sw, sh, max_dw, max_dh, avail_cols, avail_rows = preview_grid(st, cols, rows)
+  if not sw then
+    return
+  end
+  local key = string.format("%d:%s:%d:%d", st.rot, tostring(st.mirror), cols, rows)
+  if st.preview_key == key or st.preview_pending_key == key or st.preview_failed == key then
+    return
+  end
+  cancel_preview(st)
+  st.preview_gen = (st.preview_gen or 0) + 1
+  local gen = st.preview_gen
+  st.preview_pending_key = key
+  st.preview_error = nil
+
+  local args = { "PNG:-" }
+  if st.rot ~= 0 then
+    args[#args + 1] = "-rotate"
+    args[#args + 1] = tostring(st.rot * 90)
+  end
+  if st.mirror then
+    args[#args + 1] = "-flop"
+  end
+  args[#args + 1] = "-resize"
+  args[#args + 1] = sw .. "x" .. sh .. "!"
+  args[#args + 1] = "-colorspace"
+  args[#args + 1] = "Gray"
+  args[#args + 1] = "-depth"
+  args[#args + 1] = "8"
+  args[#args + 1] = "pgm:-"
+
+  local handle = sys.exec_async("magick", args, {
+    stdin = st.base,
+    timeout_ms = 10000,
+    max_output_bytes = 8 * 1024 * 1024,
+  }, function(result)
+    if st.preview_gen ~= gen or result ~= nil and result.cancelled then
+      return
+    end
+    st.preview_handle = nil
+    st.preview_pending_key = nil
+    if not result or result.exit_code ~= 0 then
+      local detail = result and (result.stderr or ""):gsub("%s+$", "") or "empty result"
+      if not result or result.exit_code == -1 or detail:find("executable file not found", 1, true) then
+        st.preview_error = "text preview needs ImageMagick (magick): " .. detail .. ". " .. PREVIEW_HINT
+      else
+        st.preview_error = "text preview failed: " .. (detail ~= "" and detail or ("magick exited with code " .. tostring(result.exit_code)))
+      end
+      st.preview_failed = key
+      redraw_panel(st)
+      return
+    end
+    local pixels, pw, ph = parse_pgm(result.stdout)
+    if not pixels then
+      st.preview_error = "text preview failed: invalid PGM output"
+      st.preview_failed = key
+      redraw_panel(st)
+      return
+    end
+    st.preview_lines = dither_braille(pixels, pw, ph, avail_cols, avail_rows, max_dw, max_dh)
+    st.preview_key = key
+    st.preview_failed = nil
+    st.preview_error = nil
+    redraw_panel(st)
+  end)
+  if st.preview_gen == gen then
+    st.preview_handle = handle
+  else
     handle:cancel()
   end
 end
@@ -264,7 +484,14 @@ end
 
 local function reset_image(st)
   cancel_pending(st)
+  cancel_preview(st)
   st.gen = (st.gen or 0) + 1
+  st.preview_gen = (st.preview_gen or 0) + 1
+  st.preview_key = nil
+  st.preview_pending_key = nil
+  st.preview_failed = nil
+  st.preview_lines = nil
+  st.preview_error = nil
   st.base = nil
   st.width, st.height = nil, nil
   st.shown = nil
@@ -380,6 +607,7 @@ end
 local function apply(st)
   if st.base then
     st.failed_key = nil
+    st.preview_failed = nil
     redraw_panel(st)
   end
 end
@@ -529,9 +757,28 @@ local function open_image(path, tab)
       panel:label({ text = "Loading " .. basename(path) .. "...", style = "muted" })
       return
     end
+    if not graphics_available() then
+      ensure_preview(st, cols, rows)
+      if cols > 0 and rows > 1 then
+        panel:clear(0, 1, cols, rows - 1)
+      end
+      if st.preview_error then
+        panel:text(0, 1, st.preview_error, "danger")
+      elseif st.preview_lines then
+        for i, line in ipairs(st.preview_lines) do
+          if i > rows - 1 then
+            break
+          end
+          panel:text(0, i, line, "default")
+        end
+      else
+        panel:text(0, 1, "Rendering text preview...", "muted")
+      end
+      return
+    end
     ensure_view(st)
     if st.shown then
-      panel:image({ data = st.shown, fit = "contain", alt = image_alt(st) })
+      panel:image({ data = st.shown, fit = "contain", alt = basename(path) })
     else
       panel:label({ text = "Loading " .. basename(path) .. "...", style = "muted" })
     end

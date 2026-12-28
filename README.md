@@ -2,7 +2,7 @@
 
 Open photos and image formats that [ttt](https://github.com/eugenioenko/ttt) cannot decode on its own (WebP, HEIC, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2, JXL), inspect and edit their metadata, and copy or paste images through the system clipboard.
 
-PNG, JPEG and GIF are handled by ttt natively. Terminals using the Kitty graphics protocol (Ghostty, Kitty, WezTerm, Konsole) show the picture; other terminals show a text fallback, while the toolbar, metadata and copy/paste still work.
+PNG, JPEG and GIF are handled by ttt natively. Terminals using the Kitty graphics protocol (Ghostty, Kitty, WezTerm, Konsole) show the full-color picture; other terminals show a monochrome Braille text preview of the image, while the toolbar, metadata and copy/paste still work.
 
 Works on macOS, Linux (Wayland and X11) and Windows.
 
@@ -13,7 +13,7 @@ The plugin manifest only declares ttt permissions (ttt has no dependency field),
 - [ttt](https://github.com/eugenioenko/ttt) 1.8.0 or newer (plugin file handlers and image widgets)
 - [libvips](https://www.libvips.org/) providing `vipsthumbnail`, `vips` and `vipsheader` on `PATH`
 - [ExifTool](https://exiftool.org/) (`exiftool`) for metadata display, editing and clearing
-- [ImageMagick](https://imagemagick.org/) (`magick`) for clipboard image conversion when needed
+- [ImageMagick](https://imagemagick.org/) (`magick`) for clipboard image conversion when needed and the monochrome text preview fallback
 - System clipboard commands (see [Clipboard](#clipboard)):
   - macOS: built-in `osascript`
   - Linux Wayland: `wl-copy` / `wl-paste` (`wl-clipboard`)
@@ -22,7 +22,9 @@ The plugin manifest only declares ttt permissions (ttt has no dependency field),
 
 ### Preview terminal
 
-Only terminals with the Kitty graphics protocol display the image: Ghostty, Kitty, WezTerm and Konsole, as listed in the ttt docs. Terminal.app, iTerm2, tmux and screen do **not** work — tmux strips graphics. Elsewhere the plugin shows a text fallback (file name plus a note), but the toolbar, metadata dialog and copy/paste still function.
+Only terminals with the Kitty graphics protocol display the full-color image: Ghostty, Kitty, WezTerm and Konsole, as listed in the ttt docs. Terminal.app, iTerm2, tmux and screen do **not** support it — tmux strips graphics.
+
+In those terminals the plugin falls back to a **monochrome Braille text preview**: the image is converted with ImageMagick to a small grayscale PGM, dithered (Floyd–Steinberg), and drawn as Unicode Braille (`U+2800`–`U+28FF`) with `panel:text`. Colors and zoom are not shown in the fallback, but the picture stays recognizable, and rotation, mirror, metadata and copy/paste still work.
 
 If needed, set ttt's `image.protocol` to `auto` (default), `kitty` or `none`. With `none`, ttt never draws images and the text fallback is always used.
 
@@ -100,6 +102,7 @@ The plugin reads no files with `fs.*`, makes no network requests, and stores not
 - Every rotation, mirror or zoom builds a fresh `vips` pipeline from the base PNG: `rot` and `flip` for orientation, `crop` for the zoomed viewport, then `resize` to the tab's pixel size. Images travel between operations as raw bytes on stdin/stdout, so no temporary files are written and no `fs.*` access is needed.
 - Copy renders a PNG from the base (rotation/mirror applied) and hands it to the OS clipboard command. Paste reads the clipboard image through the OS command, converts it with `vips` (or `magick`) to the current file's extension, and writes it over the current file before reloading.
 - Only the viewport-sized PNG is handed to ttt's image widget, so the terminal never receives a full-resolution picture. Rapid input cancels the previous pipeline, so a fast wheel spin never piles up work.
+- Without Kitty graphics, the base PNG is filtered, rotated/mirrored and resized by `magick` to the panel's Braille dot grid, dithered, and drawn with `panel:text`; it regenerates on resize or rotation.
 - Failures (corrupt file, missing tools, read-only metadata) show the error in the tab.
 - A 30-second timeout and a 60 MB output cap stop runaway conversions; the image widget itself refuses pictures over 40 megapixels.
 
@@ -111,7 +114,7 @@ The plugin reads no files with `fs.*`, makes no network requests, and stores not
 - Copy/paste requires the system clipboard commands listed above; Linux Wayland needs `wl-clipboard` and X11 needs `xclip`.
 - Animated WebP/GIF/HEIC sequences show the first frame.
 - The decoded base PNG is held in memory for as long as the tab stays open.
-- Other terminals show only the text fallback (file name + note); the image itself is not drawn.
+- Terminals without Kitty graphics get a monochrome Braille preview (no color, no zoom); for the full picture use Ghostty, Kitty, WezTerm or Konsole.
 
 ## Development
 
@@ -124,6 +127,10 @@ Screenshots of the plugin inside ttt (ttt UI only, Ghostty terminal):
 ![image-viewer](demo/view.jpg)
 
 ![rotate, mirror and zoom controls](demo/controls.jpg)
+
+Monochrome Braille fallback when Kitty graphics are unavailable (`image.protocol = none`, Terminal.app/tmux/etc.):
+
+![text fallback](demo/fallback.jpg)
 
 ## Test images
 
