@@ -13,7 +13,7 @@ The plugin manifest only declares ttt permissions (ttt has no dependency field),
 - [ttt](https://github.com/eugenioenko/ttt) 1.8.0 or newer (plugin file handlers and image widgets)
 - [libvips](https://www.libvips.org/) providing `vipsthumbnail`, `vips` and `vipsheader` on `PATH`
 - [ExifTool](https://exiftool.org/) (`exiftool`) for metadata display, editing and clearing
-- [ImageMagick](https://imagemagick.org/) (`magick`) for clipboard image conversion when needed and the monochrome text preview fallback
+- [ImageMagick](https://imagemagick.org/) (`magick`) for clipboard image conversion when needed and the colored text preview fallback
 - System clipboard commands (see [Clipboard](#clipboard)):
   - macOS: built-in `osascript`
   - Linux Wayland: `wl-copy` / `wl-paste` (`wl-clipboard`)

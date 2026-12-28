@@ -540,7 +540,6 @@ local function reset_image(st)
   st.preview_key = nil
   st.preview_pending_key = nil
   st.preview_failed = nil
-  st.preview_lines = nil
   st.preview_rows = nil
   st.preview_error = nil
   st.base = nil
