@@ -9,6 +9,7 @@
   "permissions": {
     "editor.file_handlers": true,
     "system.exec": [
+      "vips",
       "vipsthumbnail"
     ]
   }
