@@ -78,13 +78,13 @@ The plugin reads no files with `fs.*`, makes no network requests, and stores not
 
 Screenshots of the plugin inside ttt (ttt UI only, Ghostty terminal):
 
-![image-viewer](demo/view.png)
+![image-viewer](demo/view.jpg)
 
-![rotate, mirror and zoom controls](demo/controls.png)
+![rotate, mirror and zoom controls](demo/controls.jpg)
 
 ## Test images
 
-`test-images/` contains the Lenna test image encoded in every format the plugin handles: WebP, HEIC, HEIF, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2 and JXL. See [`test-images/README.md`](test-images/README.md) for the file list and source.
+`test-images/` contains the [Lenna](https://en.wikipedia.org/wiki/Lenna) test image encoded in every format the plugin handles: WebP, HEIC, HEIF, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2 and JXL. See [`test-images/README.md`](test-images/README.md) for the file list and source.
 
 ```sh
 ttt test-images/lenna.webp
