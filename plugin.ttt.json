@@ -1,8 +1,8 @@
 {
   "name": "image-viewer",
   "displayName": "Image Viewer",
-  "description": "View WebP, HEIC, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2 and JXL images in editor tabs (requires libvips: vipsthumbnail, vips)",
-  "version": "0.1.0",
+  "description": "View, rotate, zoom, inspect metadata, and copy/paste WebP, HEIC, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2 and JXL images (requires libvips, exiftool, ImageMagick; clipboard tools per OS)",
+  "version": "0.2.0",
   "author": "thegalkin",
   "entry": "init.lua",
   "api": 1,
@@ -10,7 +10,16 @@
     "editor.file_handlers": true,
     "system.exec": [
       "vips",
-      "vipsthumbnail"
-    ]
+      "vipsthumbnail",
+      "vipsheader",
+      "exiftool",
+      "magick",
+      "osascript",
+      "wl-copy",
+      "wl-paste",
+      "xclip",
+      "powershell"
+    ],
+    "system.env": true
   }
 }

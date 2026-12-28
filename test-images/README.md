@@ -16,6 +16,7 @@ All files are the same picture — **Lenna** (512×512 test image of a woman in 
 | `lenna.tga` | TGA | Truevision Targa |
 | `lenna.jp2` | JPEG 2000 | OpenJPEG via libvips |
 | `lenna.jxl` | JPEG XL | libjxl via libvips |
+| `hdr-16bit.tiff` | TIFF | 16-bit gradient (96×64) that should trigger the **HDR** badge in the toolbar |
 
 PNG, JPEG and GIF are decoded by ttt itself, so they are not included. All files decode with `vipsthumbnail`/`vips` from libvips.
 
@@ -27,7 +28,7 @@ Open the folder in ttt and pick any image, or open one directly:
 ttt test-images/lenna.webp
 ```
 
-Expected: the toolbar with rotate/mirror/zoom buttons, Lenna, zoom `100%`. Try `r`, `R`, `h`, `v`, `+`, `-`, `0` and the mouse wheel; open other files to check every extension. Terminals without the Kitty graphics protocol show the file name instead of the picture.
+Expected: the toolbar with rotate/mirror/zoom and metadata/clipboard buttons, Lenna, dimensions `512×512`, zoom `100%`. Try `r`, `R`, `h`, `v`, `+`, `-`, `0`, `m`, `c`, `p` and the mouse wheel; open other files to check every extension. `hdr-16bit.tiff` should show the `HDR` badge. Terminals without the Kitty graphics protocol show the text fallback instead of the picture.
 
 ## Source and license
 
