@@ -97,8 +97,8 @@ local function cancel_preview(st)
   end
 end
 
-local function parse_pgm(data)
-  if type(data) ~= "string" or data:sub(1, 2) ~= "P5" then
+local function parse_ppm(data)
+  if type(data) ~= "string" or data:sub(1, 2) ~= "P6" then
     return nil
   end
   local i = 3
@@ -128,16 +128,55 @@ local function parse_pgm(data)
   if i <= #data and data:sub(i, i):match("%s") then
     i = i + 1
   end
-  if not w or not h or w < 1 or h < 1 or maxv ~= 255 or #data - i + 1 < w * h then
+  if not w or not h or w < 1 or h < 1 or maxv ~= 255 or #data - i + 1 < w * h * 3 then
     return nil
   end
-  return data:sub(i, i + w * h - 1), w, h
+  return data:sub(i, i + w * h * 3 - 1), w, h
+end
+
+local function color_style(r, g, b, n)
+  r, g, b = r / n, g / n, b / n
+  local mx = math.max(r, g, b)
+  local mn = math.min(r, g, b)
+  local sat = mx > 0 and (mx - mn) / mx or 0
+  if mx < 40 then
+    return "muted"
+  end
+  if sat < 0.16 then
+    return mx > 150 and "default" or "muted"
+  end
+  local span = mx - mn
+  local h
+  if mx == r then
+    h = ((g - b) / span) % 6
+  elseif mx == g then
+    h = (b - r) / span + 2
+  else
+    h = (r - g) / span + 4
+  end
+  h = h * 60
+  if h >= 330 or h < 15 then
+    return "danger"
+  elseif h < 45 then
+    return "syntax_string"
+  elseif h < 70 then
+    return "warning"
+  elseif h < 165 then
+    return "success"
+  elseif h < 200 then
+    return "syntax_type"
+  elseif h < 255 then
+    return "syntax_keyword"
+  end
+  return "syntax_control"
 end
 
 local function dither_braille(pixels, sw, sh, cols, rows, max_dw, max_dh)
-  local buf = {}
-  for k = 1, sw * sh do
-    buf[k] = pixels:byte(k)
+  local count = sw * sh
+  local lum = {}
+  for k = 1, count do
+    local p = (k - 1) * 3 + 1
+    lum[k] = 0.299 * pixels:byte(p) + 0.587 * pixels:byte(p + 1) + 0.114 * pixels:byte(p + 2)
   end
   local bits = {}
   local x0 = math.floor((max_dw - sw) / 2)
@@ -145,36 +184,46 @@ local function dither_braille(pixels, sw, sh, cols, rows, max_dw, max_dh)
   for y = 0, sh - 1 do
     for x = 0, sw - 1 do
       local idx = y * sw + x + 1
-      local old = buf[idx]
+      local old = lum[idx]
       local on = old >= 128 and 1 or 0
       local err = old - (on == 1 and 255 or 0)
-      buf[idx] = on == 1 and 255 or 0
+      lum[idx] = on == 1 and 255 or 0
       bits[(y0 + y) * max_dw + (x0 + x)] = on
       if x + 1 < sw then
-        buf[idx + 1] = buf[idx + 1] + err * 7 / 16
+        lum[idx + 1] = lum[idx + 1] + err * 7 / 16
       end
       if y + 1 < sh then
         if x > 0 then
-          buf[idx + sw - 1] = buf[idx + sw - 1] + err * 3 / 16
+          lum[idx + sw - 1] = lum[idx + sw - 1] + err * 3 / 16
         end
-        buf[idx + sw] = buf[idx + sw] + err * 5 / 16
+        lum[idx + sw] = lum[idx + sw] + err * 5 / 16
         if x + 1 < sw then
-          buf[idx + sw + 1] = buf[idx + sw + 1] + err * 1 / 16
+          lum[idx + sw + 1] = lum[idx + sw + 1] + err * 1 / 16
         end
       end
     end
   end
 
-  local lines = {}
+  local rows_out = {}
   for cy = 0, rows - 1 do
-    local chars = {}
+    local row = {}
     local dy = cy * 4
     for cx = 0, cols - 1 do
       local b = 0
+      local r, g, bl, n = 0, 0, 0, 0
       local dx = cx * 2
       local function dot(ox, oy, bit)
         if bits[(dy + oy) * max_dw + (dx + ox)] == 1 then
           b = b + bit
+          local sx = dx + ox - x0
+          local sy = dy + oy - y0
+          if sx >= 0 and sx < sw and sy >= 0 and sy < sh then
+            local p = (sy * sw + sx) * 3 + 1
+            r = r + pixels:byte(p)
+            g = g + pixels:byte(p + 1)
+            bl = bl + pixels:byte(p + 2)
+            n = n + 1
+          end
         end
       end
       dot(0, 0, 0x01)
@@ -185,20 +234,21 @@ local function dither_braille(pixels, sw, sh, cols, rows, max_dw, max_dh)
       dot(1, 1, 0x10)
       dot(1, 2, 0x20)
       dot(1, 3, 0x80)
-      if b == 0 then
-        chars[#chars + 1] = " "
-      else
+      if b ~= 0 then
         local cp = 0x2800 + b
-        chars[#chars + 1] = string.char(
-          0xE0 + math.floor(cp / 4096),
-          0x80 + (math.floor(cp / 64) % 64),
-          0x80 + (cp % 64)
-        )
+        row[cx + 1] = {
+          ch = string.char(
+            0xE0 + math.floor(cp / 4096),
+            0x80 + (math.floor(cp / 64) % 64),
+            0x80 + (cp % 64)
+          ),
+          style = n > 0 and color_style(r, g, bl, n) or "default",
+        }
       end
     end
-    lines[#lines + 1] = table.concat(chars)
+    rows_out[#rows_out + 1] = row
   end
-  return lines
+  return rows_out
 end
 
 local function preview_grid(st, cols, rows)
@@ -269,11 +319,11 @@ local function ensure_preview(st, cols, rows)
   end
   args[#args + 1] = "-resize"
   args[#args + 1] = sw .. "x" .. sh .. "!"
-  args[#args + 1] = "-colorspace"
-  args[#args + 1] = "Gray"
+  args[#args + 1] = "-type"
+  args[#args + 1] = "TrueColor"
   args[#args + 1] = "-depth"
   args[#args + 1] = "8"
-  args[#args + 1] = "pgm:-"
+  args[#args + 1] = "ppm:-"
 
   local handle = sys.exec_async("magick", args, {
     stdin = st.base,
@@ -296,14 +346,14 @@ local function ensure_preview(st, cols, rows)
       redraw_panel(st)
       return
     end
-    local pixels, pw, ph = parse_pgm(result.stdout)
+    local pixels, pw, ph = parse_ppm(result.stdout)
     if not pixels then
-      st.preview_error = "text preview failed: invalid PGM output"
+      st.preview_error = "text preview failed: invalid PPM output"
       st.preview_failed = key
       redraw_panel(st)
       return
     end
-    st.preview_lines = dither_braille(pixels, pw, ph, avail_cols, avail_rows, max_dw, max_dh)
+    st.preview_rows = dither_braille(pixels, pw, ph, avail_cols, avail_rows, max_dw, max_dh)
     st.preview_key = key
     st.preview_failed = nil
     st.preview_error = nil
@@ -491,6 +541,7 @@ local function reset_image(st)
   st.preview_pending_key = nil
   st.preview_failed = nil
   st.preview_lines = nil
+  st.preview_rows = nil
   st.preview_error = nil
   st.base = nil
   st.width, st.height = nil, nil
@@ -764,12 +815,17 @@ local function open_image(path, tab)
       end
       if st.preview_error then
         panel:text(0, 1, st.preview_error, "danger")
-      elseif st.preview_lines then
-        for i, line in ipairs(st.preview_lines) do
-          if i > rows - 1 then
+      elseif st.preview_rows then
+        for cy, row in ipairs(st.preview_rows) do
+          if cy > rows - 1 then
             break
           end
-          panel:text(0, i, line, "default")
+          for x = 1, cols do
+            local cell = row[x]
+            if cell then
+              panel:cell(x - 1, cy, cell.ch, cell.style)
+            end
+          end
         end
       else
         panel:text(0, 1, "Rendering text preview...", "muted")

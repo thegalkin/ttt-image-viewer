@@ -2,7 +2,7 @@
 
 Open photos and image formats that [ttt](https://github.com/eugenioenko/ttt) cannot decode on its own (WebP, HEIC, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2, JXL), inspect and edit their metadata, and copy or paste images through the system clipboard.
 
-PNG, JPEG and GIF are handled by ttt natively. Terminals using the Kitty graphics protocol (Ghostty, Kitty, WezTerm, Konsole) show the full-color picture; other terminals show a monochrome Braille text preview of the image, while the toolbar, metadata and copy/paste still work.
+PNG, JPEG and GIF are handled by ttt natively. Terminals using the Kitty graphics protocol (Ghostty, Kitty, WezTerm, Konsole) show the full-color picture; other terminals show a theme-colored Braille text preview of the image, while the toolbar, metadata and copy/paste still work.
 
 Works on macOS, Linux (Wayland and X11) and Windows.
 
@@ -24,7 +24,7 @@ The plugin manifest only declares ttt permissions (ttt has no dependency field),
 
 Only terminals with the Kitty graphics protocol display the full-color image: Ghostty, Kitty, WezTerm and Konsole, as listed in the ttt docs. Terminal.app, iTerm2, tmux and screen do **not** support it — tmux strips graphics.
 
-In those terminals the plugin falls back to a **monochrome Braille text preview**: the image is converted with ImageMagick to a small grayscale PGM, dithered (Floyd–Steinberg), and drawn as Unicode Braille (`U+2800`–`U+28FF`) with `panel:text`. Colors and zoom are not shown in the fallback, but the picture stays recognizable, and rotation, mirror, metadata and copy/paste still work.
+In those terminals the plugin falls back to a **colored Braille text preview**: ImageMagick resizes the image to the panel's Braille dot grid and emits RGB PPM; brightness is Floyd–Steinberg dithered into Unicode Braille (`U+2800`–`U+28FF`) and each cell gets a named ttt theme style chosen from its average hue (`danger` red, `warning` yellow, `success` green, `syntax_keyword` blue, `syntax_type` cyan, `syntax_string` orange, `syntax_control` violet, `default`/`muted` neutrals). It uses only named theme styles, not arbitrary RGB, so exact colors follow the active ttt theme (a monochrome theme stays monochrome). Rotation, mirror, metadata and copy/paste still work; zoom is not shown in the fallback.
 
 This fallback covers the formats the plugin handles (WebP, HEIC/HEIF, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2, JXL). PNG, JPEG and GIF are opened by ttt's own image viewer, not by the plugin, so in Terminal.app ttt shows its own "Graphics preview is not supported" card for them; open a plugin-handled file such as `test-images/lenna.webp` to see the Braille preview.
 
@@ -104,7 +104,7 @@ The plugin reads no files with `fs.*`, makes no network requests, and stores not
 - Every rotation, mirror or zoom builds a fresh `vips` pipeline from the base PNG: `rot` and `flip` for orientation, `crop` for the zoomed viewport, then `resize` to the tab's pixel size. Images travel between operations as raw bytes on stdin/stdout, so no temporary files are written and no `fs.*` access is needed.
 - Copy renders a PNG from the base (rotation/mirror applied) and hands it to the OS clipboard command. Paste reads the clipboard image through the OS command, converts it with `vips` (or `magick`) to the current file's extension, and writes it over the current file before reloading.
 - Only the viewport-sized PNG is handed to ttt's image widget, so the terminal never receives a full-resolution picture. Rapid input cancels the previous pipeline, so a fast wheel spin never piles up work.
-- Without Kitty graphics, the base PNG is filtered, rotated/mirrored and resized by `magick` to the panel's Braille dot grid, dithered, and drawn with `panel:text`; it regenerates on resize or rotation.
+- Without Kitty graphics, the base PNG is filtered, rotated/mirrored and resized by `magick` to the panel's Braille dot grid (RGB PPM), dithered, hue-mapped to named theme styles, and drawn cell by cell with `panel:cell`; it regenerates on resize or rotation.
 - Failures (corrupt file, missing tools, read-only metadata) show the error in the tab.
 - A 30-second timeout and a 60 MB output cap stop runaway conversions; the image widget itself refuses pictures over 40 megapixels.
 
@@ -116,7 +116,7 @@ The plugin reads no files with `fs.*`, makes no network requests, and stores not
 - Copy/paste requires the system clipboard commands listed above; Linux Wayland needs `wl-clipboard` and X11 needs `xclip`.
 - Animated WebP/GIF/HEIC sequences show the first frame.
 - The decoded base PNG is held in memory for as long as the tab stays open.
-- Terminals without Kitty graphics get a monochrome Braille preview (no color, no zoom); for the full picture use Ghostty, Kitty, WezTerm or Konsole.
+- Terminals without Kitty graphics get a colored Braille preview (theme-palette colors, no zoom); for the full picture use Ghostty, Kitty, WezTerm or Konsole.
 
 ## Development
 
@@ -130,7 +130,7 @@ Screenshots of the plugin inside ttt (ttt UI only, Ghostty terminal):
 
 ![rotate, mirror and zoom controls](demo/controls.jpg)
 
-Monochrome Braille fallback when Kitty graphics are unavailable (`image.protocol = none`, Terminal.app/tmux/etc.):
+Theme-colored Braille fallback when Kitty graphics are unavailable (`image.protocol = none`, Terminal.app/tmux/etc.):
 
 ![text fallback](demo/fallback.jpg)
 

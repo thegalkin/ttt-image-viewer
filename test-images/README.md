@@ -28,7 +28,7 @@ Open the folder in ttt and pick any image, or open one directly:
 ttt test-images/lenna.webp
 ```
 
-Expected: the toolbar with rotate/mirror/zoom and metadata/clipboard buttons, Lenna, dimensions `512×512`, zoom `100%`. Try `r`, `R`, `h`, `v`, `+`, `-`, `0`, `m`, `c`, `p` and the mouse wheel; open other files to check every extension. `hdr-16bit.tiff` should show the `HDR` badge. Terminals without the Kitty graphics protocol show a monochrome Braille text preview instead of the full-color picture.
+Expected: the toolbar with rotate/mirror/zoom and metadata/clipboard buttons, Lenna, dimensions `512×512`, zoom `100%`. Try `r`, `R`, `h`, `v`, `+`, `-`, `0`, `m`, `c`, `p` and the mouse wheel; open other files to check every extension. `hdr-16bit.tiff` should show the `HDR` badge. Terminals without the Kitty graphics protocol show a theme-colored Braille text preview instead of the full-color picture.
 
 ## Source and license
 
