@@ -26,6 +26,8 @@ Only terminals with the Kitty graphics protocol display the full-color image: Gh
 
 In those terminals the plugin falls back to a **monochrome Braille text preview**: the image is converted with ImageMagick to a small grayscale PGM, dithered (Floyd–Steinberg), and drawn as Unicode Braille (`U+2800`–`U+28FF`) with `panel:text`. Colors and zoom are not shown in the fallback, but the picture stays recognizable, and rotation, mirror, metadata and copy/paste still work.
 
+This fallback covers the formats the plugin handles (WebP, HEIC/HEIF, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2, JXL). PNG, JPEG and GIF are opened by ttt's own image viewer, not by the plugin, so in Terminal.app ttt shows its own "Graphics preview is not supported" card for them; open a plugin-handled file such as `test-images/lenna.webp` to see the Braille preview.
+
 If needed, set ttt's `image.protocol` to `auto` (default), `kitty` or `none`. With `none`, ttt never draws images and the text fallback is always used.
 
 ### Install the tools
