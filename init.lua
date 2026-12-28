@@ -15,6 +15,9 @@ local ZOOM_STEP = 1.25
 local MIN_ZOOM = 0.25
 local MAX_ZOOM = 8
 
+-- The same Nerd Font image glyph ttt uses for image files (U+E60D).
+local IMAGE_GLYPH = "\238\152\141"
+
 local function basename(path)
   return path:match("([^/\\]+)$") or path
 end
@@ -48,7 +51,7 @@ local function error_text(binary, result)
 end
 
 local function status_text(st)
-  local parts = { tostring(math.floor(st.zoom * 100 + 0.5)) .. "%" }
+  local parts = { IMAGE_GLYPH .. " " .. st.format, tostring(math.floor(st.zoom * 100 + 0.5)) .. "%" }
   if st.rot ~= 0 then
     parts[#parts + 1] = "rot " .. (st.rot * 90) .. "°"
   end
@@ -336,6 +339,7 @@ local function open_image(path, tab)
   local st = {
     path = path,
     tab = tab,
+    format = ((path:match("%.([^./\\]+)$") or "img"):upper()),
     rot = 0,
     mirror = false,
     zoom = 1,

@@ -35,7 +35,7 @@ Then restart ttt (or run **Plugins: Reload All**).
 
 ## Controls
 
-A toolbar above the picture has buttons for rotate left/right, mirror horizontally/vertically, zoom out/in and reset, plus the current zoom, rotation and mirror state.
+A toolbar above the picture has buttons for rotate left/right, mirror horizontally/vertically, zoom out/in and reset, plus the standard ttt image glyph (U+E60D, a Nerd Font glyph) with the format extension and the current zoom, rotation and mirror state.
 
 | Key or mouse | Action |
 |--------------|--------|
