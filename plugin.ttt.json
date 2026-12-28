@@ -1,0 +1,15 @@
+{
+  "name": "image-viewer",
+  "displayName": "Image Viewer",
+  "description": "View WebP, HEIC, AVIF, BMP, TIFF, ICO, PSD, TGA, JP2 and JXL images in editor tabs",
+  "version": "0.1.0",
+  "author": "thegalkin",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "editor.file_handlers": true,
+    "system.exec": [
+      "vipsthumbnail"
+    ]
+  }
+}
